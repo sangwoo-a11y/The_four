@@ -8,9 +8,10 @@
   --mark: #e4ecf8;
   --ink: #1b1b1b;
   --sub: #2f4f8f;
-  --w: min(92vw, 520px);
-  --pad: calc(var(--w) * 0.07);
-  --gap: calc(var(--w) * 0.035);
+  --w: min(calc(100vw - 28px), 680px, max(300px, calc((100vh - 250px) * 1.38)));
+  --w: min(calc(100vw - 28px), 680px, max(300px, calc((100dvh - 250px) * 1.38)));
+  --pad: calc(var(--w) * 0.045);
+  --gap: calc(var(--w) * 0.025);
   --d: calc((var(--w) - 2 * var(--pad) - 3 * var(--gap)) / 4);
   --ease: cubic-bezier(.22, 1, .36, 1);
   --spring: cubic-bezier(.34, 1.56, .64, 1);
@@ -117,9 +118,9 @@ svg { display: block; }
 
 /* tin + board */
 .tin {
-  width: calc(var(--w) + 20px);
-  padding: 10px;
-  border-radius: 30px;
+  width: calc(var(--w) + 16px);
+  padding: 8px;
+  border-radius: 28px;
   background: linear-gradient(180deg, #f8f8f9, #dfe1e4);
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, .05),
