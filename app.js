@@ -447,21 +447,34 @@
     }
   }
 
+  /* the page dots follow the swipe frame by frame:
+     each dot grows and darkens by how close the scroll position is to its page */
+  const DOT_OFF = [213, 213, 210], DOT_ON = [31, 58, 107];
+  function paintDots() {
+    const pos = track.scrollLeft / Math.max(1, track.clientWidth);
+    $$('i', dotsEl).forEach((d, k) => {
+      const t = Math.max(0, 1 - Math.abs(pos - k));
+      const c = DOT_OFF.map((v, j) => Math.round(v + (DOT_ON[j] - v) * t));
+      d.style.width = `${8 + 16 * t}px`;
+      d.style.background = `rgb(${c.join(',')})`;
+    });
+    return pos;
+  }
+
   function update(force) {
-    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    const i = Math.round(paintDots());
     if (i === current && !force) return;
     current = i;
     $$('.slide', track).forEach((s, k) => s.classList.toggle('in', k === i));
-    $$('i', dotsEl).forEach((d, k) => d.classList.toggle('on', k === i));
     prevBtn.disabled = i === 0;
     nextBtn.disabled = i === ORDER.length;
   }
 
-  let scrollTimer;
+  let scrollFrame = 0;
   track.addEventListener('scroll', () => {
-    clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(() => update(), 60);
-  });
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; update(); });
+  }, { passive: true });
 
   function go(i) {
     track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' });
