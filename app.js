@@ -33,7 +33,6 @@
       qrSave: '저장',
       qrCancel: '취소',
       qrDelete: '이 QR 삭제',
-      qrRestore: '기본 QR(KAIST CCC 인스타그램) 다시 표시',
       qrEmpty: '보여줄 QR이 없어요. 새로 추가해 보세요.',
       qrDelConfirm: '이 QR을 삭제할까요?',
       qrNote: '추가한 QR은 이 기기의 이 브라우저에만 저장돼요.',
@@ -89,7 +88,6 @@
       qrSave: 'Save',
       qrCancel: 'Cancel',
       qrDelete: 'Delete this QR',
-      qrRestore: 'Show the default QR (KAIST CCC Instagram) again',
       qrEmpty: 'There are no QR codes yet. Add one.',
       qrDelConfirm: 'Delete this QR code?',
       qrNote: 'QR codes you add are saved only in this browser on this device.',
@@ -679,13 +677,11 @@
 
   function qrViewHTML(t) {
     const items = qrItems();
-    const restore = siteHidden() ? `<button type="button" class="pill text qr-restore" data-qr-restore>${t.qrRestore}</button>` : '';
     if (!items.length) {
       return `<div class="card qr-card qr-empty">
         <h2>${t.qr}</h2>
         <p class="lead">${t.qrEmpty}</p>
         <button type="button" class="pill solid" data-qr-add>＋ ${t.qrAdd}</button>
-        ${restore}
       </div>`;
     }
     const sel = selectedQr(items);
@@ -701,7 +697,6 @@
       <p class="qr-name">${esc(name)}</p>
       ${sel.url ? `<p class="qr-url">${esc(sel.url.replace(/^https?:\/\//, ''))}</p>` : ''}
       <button type="button" class="pill text qr-del" data-qr-del="${esc(sel.id)}">${t.qrDelete}</button>
-      ${restore}
     </div>`;
   }
 
@@ -771,11 +766,6 @@
       if (del.dataset.qrDel === 'site') localStorage.setItem(QR_HIDE_SITE, '1');
       else saveQrs(loadQrs().filter(q => q.id !== del.dataset.qrDel));
       localStorage.removeItem(QR_SEL);
-      return renderQr();
-    }
-    if (e.target.closest('[data-qr-restore]')) {
-      localStorage.removeItem(QR_HIDE_SITE);
-      localStorage.setItem(QR_SEL, 'site');
       return renderQr();
     }
     if (e.target.closest('[data-qr-save]')) {
