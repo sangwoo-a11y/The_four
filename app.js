@@ -20,6 +20,9 @@
       prayer: '기도',
       next: '다음 단계',
       again: '처음으로',
+      qr: 'QR 코드',
+      qrTitle: 'QR 코드로 THE FOUR 나누기',
+      qrLead: '휴대폰 카메라로 찍으면 이 페이지가 열려요.',
       cards: {
         heart: {
           body: ['사람들은 누구나 사랑을 이야기합니다. 음악이나 책, 영화들은 끊임없이 사랑을 노래합니다. 우리는 늘 진정한 사랑을 갈망하지만, 불완전한 세상 속에서 우리의 사랑은 완전하지 못합니다. 그렇다면 진정한 사랑은 어디에서 찾을 수 있을까요? 성경은 하나님이 사랑 그 자체라고 말합니다.<sup>요한일서 4:16</sup> 하나님은 아주 오래전부터 당신을 알고 계셨습니다. 그분은 어떠한 조건 없이 당신을 있는 그대로 사랑하고 계십니다.'],
@@ -56,6 +59,9 @@
       prayer: 'Prayer',
       next: 'Next Step',
       again: 'Start over',
+      qr: 'QR code',
+      qrTitle: 'Share THE FOUR with a QR code',
+      qrLead: 'Scan it with a phone camera to open this page.',
       cards: {
         heart: {
           title: 'God loves me so much',
@@ -147,9 +153,12 @@
     tokens[id] = el;
   });
 
-  const places = { slot: [null, null, null, null], tray: [null, null, null, null] };
+  /* slot: which token sits in each of the four holes.
+     tray: tokens lying loose in the grey tray, by position u (0 = far left, 1 = far right). */
+  const places = { slot: [null, null, null, null], tray: {} };
   let locked = false;
   let solved = false;
+  let lastOrder = '';
 
   function randomOrder() {
     let p;
@@ -159,20 +168,14 @@
         const j = Math.floor(Math.random() * (i + 1));
         [p[i], p[j]] = [p[j], p[i]];
       }
-    } while (p.join() === ORDER.join() || p.join() === places.tray.join());
+    } while (p.join() === ORDER.join() || p.join() === lastOrder);
+    lastOrder = p.join();
     return p;
   }
 
   function where(id) {
-    for (const type of ['slot', 'tray']) {
-      const i = places[type].indexOf(id);
-      if (i > -1) return { type, i };
-    }
-    return null;
-  }
-
-  function placeEl(p) {
-    return p.type === 'slot' ? slotsEl.children[p.i] : trayEl.children[p.i];
+    const i = places.slot.indexOf(id);
+    return i > -1 ? { type: 'slot', i } : { type: 'tray' };
   }
 
   /* position inside the board from layout, unaffected by CSS transforms */
@@ -186,6 +189,39 @@
     return { x, y };
   }
 
+  /* the strip of the tray a token's left edge can move along */
+  function trayGeom() {
+    const o = offsetOf(trayEl);
+    const cs = getComputedStyle(trayEl);
+    const d = tokens[ORDER[0]].offsetWidth;
+    const minX = o.x + parseFloat(cs.paddingLeft);
+    const maxX = o.x + trayEl.clientWidth - parseFloat(cs.paddingRight) - d;
+    return { minX, maxX, y: o.y + parseFloat(cs.paddingTop), d };
+  }
+  const uToX = (g, u) => g.minX + u * (g.maxX - g.minX);
+  const xToU = (g, x) => (g.maxX > g.minX ? (x - g.minX) / (g.maxX - g.minX) : 0);
+
+  /* put `id` into the tray with its left edge near x; neighbours it lands on
+     slide aside so that nothing overlaps and everything stays inside the tray */
+  function placeInTray(id, x) {
+    const g = trayGeom();
+    const items = Object.keys(places.tray)
+      .filter(k => k !== id)
+      .map(k => ({ id: k, x: uToX(g, places.tray[k]) }));
+    const clampX = Math.max(g.minX, Math.min(g.maxX, x));
+    items.push({ id, x: clampX, moving: true });
+    items.sort((a, b) => (a.x - b.x) || (a.moving ? -1 : 1));
+    const gap = g.d + 1;
+    for (let i = 0; i < items.length; i++) {
+      items[i].x = Math.max(items[i].x, g.minX, i ? items[i - 1].x + gap : -Infinity);
+    }
+    for (let i = items.length - 1; i >= 0; i--) {
+      items[i].x = Math.min(items[i].x, g.maxX, i < items.length - 1 ? items[i + 1].x - gap : Infinity);
+    }
+    places.tray = {};
+    items.forEach(it => { places.tray[it.id] = Math.max(0, Math.min(1, xToU(g, it.x))); });
+  }
+
   const PLACED_SCALE = 0.9;
   function put(el, x, y, s = 1) {
     el._x = x;
@@ -194,12 +230,17 @@
   }
 
   function layout() {
+    const g = trayGeom();
     ORDER.forEach(id => {
       const el = tokens[id];
       if (el.classList.contains('drag')) return;
       const p = where(id);
-      const { x, y } = offsetOf(placeEl(p));
-      put(el, x, y, p.type === 'slot' ? PLACED_SCALE : 1);
+      if (p.type === 'slot') {
+        const { x, y } = offsetOf(slotsEl.children[p.i]);
+        put(el, x, y, PLACED_SCALE);
+      } else {
+        put(el, uToX(g, places.tray[id]), g.y, 1);
+      }
       el.classList.toggle('placed', p.type === 'slot');
     });
   }
@@ -212,14 +253,28 @@
     el['_' + cls] = setTimeout(() => el.classList.remove(cls), ms);
   }
 
-  function move(id, target) {
+  /* drop `id` into hole i; whatever was there goes where `id` came from */
+  function toSlot(id, i) {
     const from = where(id);
-    const occupant = places[target.type][target.i];
-    places[target.type][target.i] = id;
-    places[from.type][from.i] = occupant;
+    const occupant = places.slot[i];
+    const oldX = tokens[id]._x;
+    places.slot[i] = id;
+    if (from.type === 'slot') {
+      places.slot[from.i] = occupant;
+    } else {
+      delete places.tray[id];
+      if (occupant) placeInTray(occupant, oldX);
+    }
     layout();
-    if (target.type === 'slot' && navigator.vibrate) navigator.vibrate(10);
+    if (navigator.vibrate) navigator.vibrate(10);
     check();
+  }
+
+  function toTray(id, x) {
+    const from = where(id);
+    if (from.type === 'slot') places.slot[from.i] = null;
+    placeInTray(id, x);
+    layout();
   }
 
   function setSolved(v) {
@@ -231,11 +286,17 @@
     msgBtn.classList.toggle('show', v);
   }
 
-  function shuffle() {
-    if (locked) return;
+  function dealTray() {
     const p = randomOrder();
     places.slot = [null, null, null, null];
-    places.tray = p;
+    places.tray = {};
+    p.forEach((id, i) => { places.tray[id] = i / (p.length - 1); });
+    return p;
+  }
+
+  function shuffle() {
+    if (locked) return;
+    const p = dealTray();
     if (solved) setSolved(false);
     flash(shuffleBtn, 'spin', 600);
     p.forEach((id, i) => {
@@ -283,6 +344,10 @@
     return { i: best, hit: bestD < size * 0.75 };
   }
 
+  function overTray(y, size) {
+    return y + size / 2 > offsetOf(trayEl).y - size * 0.3;
+  }
+
   board.addEventListener('pointerdown', e => {
     const el = e.target.closest('.token');
     if (!el || locked || solved) return;
@@ -304,8 +369,10 @@
     drag.x = drag.x0 + dx;
     drag.y = drag.y0 + dy;
     put(drag.el, drag.x, drag.y, 1.06);
-    const n = nearestSlot(drag.x, drag.y, drag.el.offsetWidth);
+    const size = drag.el.offsetWidth;
+    const n = nearestSlot(drag.x, drag.y, size);
     [...slotsEl.children].forEach((s, i) => s.classList.toggle('hot', n.hit && i === n.i));
+    trayEl.classList.toggle('hot', !n.hit && overTray(drag.y, size));
   });
 
   function endDrag() {
@@ -313,34 +380,23 @@
     const { el, id, moved, x, y } = drag;
     drag = null;
     $$('.slot.hot', slotsEl).forEach(s => s.classList.remove('hot'));
+    trayEl.classList.remove('hot');
     el.classList.remove('drag');
     const from = where(id);
 
     if (!moved) {
       if (from.type === 'tray') {
         const i = places.slot.indexOf(null);
-        if (i > -1) return move(id, { type: 'slot', i });
-      } else {
-        return move(id, { type: 'tray', i: places.tray.indexOf(null) });
+        if (i > -1) return toSlot(id, i);
+        return layout();
       }
-      return layout();
+      return toTray(id, el._x);
     }
 
     const size = el.offsetWidth;
     const n = nearestSlot(x, y, size);
-    if (n.hit) return move(id, { type: 'slot', i: n.i });
-
-    const trayTop = offsetOf(trayEl).y;
-    const cx = x + size / 2, cy = y + size / 2;
-    if (from.type === 'slot' && cy > trayTop - size * 0.3) {
-      let ti = 0, td = Infinity;
-      [...trayEl.children].forEach((s, i) => {
-        if (places.tray[i]) return;
-        const d = Math.abs(cx - (offsetOf(s).x + s.offsetWidth / 2));
-        if (d < td) { td = d; ti = i; }
-      });
-      return move(id, { type: 'tray', i: ti });
-    }
+    if (n.hit) return toSlot(id, n.i);
+    if (overTray(y, size)) return toTray(id, x);
     layout();
   }
   board.addEventListener('pointerup', endDrag);
@@ -377,6 +433,10 @@
         <div class="choices">
           <button type="button" class="pill solid" data-open="prayer">${t.prayer}</button>
           <button type="button" class="pill line" data-open="steps">${t.next}</button>
+          <button type="button" class="pill line" data-open="qr">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>
+            ${t.qr}
+          </button>
           <button type="button" class="pill text" data-again>${t.again}</button>
         </div>
       </div></section>`;
@@ -442,10 +502,56 @@
   const sheetBody = $('#sheetBody');
   let sheetKind = null;
 
+  /* ---------- QR code ---------- */
+  const SITE_URL = 'https://sangwoo-a11y.github.io/The_four/';
+  function shareUrl() {
+    if (!/^https?:$/.test(location.protocol)) return SITE_URL;
+    return location.origin + location.pathname.replace(/index\.html$/, '');
+  }
+
+  let qrLib = null;
+  function loadQR() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (!qrLib) {
+      qrLib = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'vendor/qrcode.js?v=1';
+        s.onload = () => resolve(window.qrcode);
+        s.onerror = () => { qrLib = null; reject(new Error('qr')); };
+        document.head.appendChild(s);
+      });
+    }
+    return qrLib;
+  }
+
+  function drawQR(box, url) {
+    loadQR().then(qrcode => {
+      if (!box.isConnected) return;
+      const qr = qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      const n = qr.getModuleCount(), q = 4, size = n + q * 2;
+      let d = '';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q} ${r + q}h1v1h-1z`;
+      }
+      box.innerHTML = `<svg viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" aria-hidden="true"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#1f3a6b"/></svg>`;
+    }).catch(() => { box.textContent = url; });
+  }
+
   function renderSheet(kind) {
     const t = T[lang];
     sheet.classList.toggle('dark', kind === 'steps');
-    if (kind === 'prayer') {
+    if (kind === 'qr') {
+      const url = shareUrl();
+      sheetBody.innerHTML = `<div class="card qr-card">
+        <h2>${t.qrTitle}</h2>
+        <p class="lead">${t.qrLead}</p>
+        <div class="qr-box" id="qrBox" role="img" aria-label="QR code: ${url}"></div>
+        <p class="qr-url">${url.replace(/^https?:\/\//, '')}</p>
+      </div>`;
+      drawQR($('#qrBox', sheetBody), url);
+    } else if (kind === 'prayer') {
       sheetBody.innerHTML = `<div class="card">
         <h2>${t.prayerTitle}</h2>
         ${t.prayerLead ? `<p class="lead">${t.prayerLead}</p>` : '<p class="lead"></p>'}
@@ -526,7 +632,7 @@
   }
 
   /* ---------- init ---------- */
-  places.tray = randomOrder();
+  dealTray();
   setLang(lang);
   ORDER.forEach(id => { tokens[id].style.transition = 'none'; });
   layout();
