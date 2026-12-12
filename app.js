@@ -21,8 +21,23 @@
       next: '다음 단계',
       again: '처음으로',
       qr: 'QR 코드',
-      qrTitle: 'QR 코드로 THE FOUR 나누기',
-      qrLead: '휴대폰 카메라로 찍으면 이 페이지가 열려요.',
+      qrLead: '휴대폰 카메라로 찍어 보세요.',
+      qrSiteName: 'THE FOUR 사이트',
+      qrAdd: 'QR 추가',
+      qrName: '이름',
+      qrNamePh: '예: 우리 교회',
+      qrByLink: '링크로 만들기',
+      qrByImage: 'QR 이미지 올리기',
+      qrLink: '링크',
+      qrPick: '눌러서 QR 이미지 선택',
+      qrSave: '저장',
+      qrCancel: '취소',
+      qrDelete: '이 QR 삭제',
+      qrDelConfirm: '이 QR을 삭제할까요?',
+      qrNote: '추가한 QR은 이 기기의 이 브라우저에만 저장돼요.',
+      qrErrLink: '올바른 링크를 입력해 주세요. 예: church.or.kr',
+      qrErrImage: 'QR 이미지를 선택해 주세요.',
+      qrErrFull: '저장 공간이 부족해요. 더 작은 이미지를 써 주세요.',
       cards: {
         heart: {
           body: ['사람들은 누구나 사랑을 이야기합니다. 음악이나 책, 영화들은 끊임없이 사랑을 노래합니다. 우리는 늘 진정한 사랑을 갈망하지만, 불완전한 세상 속에서 우리의 사랑은 완전하지 못합니다. 그렇다면 진정한 사랑은 어디에서 찾을 수 있을까요? 성경은 하나님이 사랑 그 자체라고 말합니다.<sup>요한일서 4:16</sup> 하나님은 아주 오래전부터 당신을 알고 계셨습니다. 그분은 어떠한 조건 없이 당신을 있는 그대로 사랑하고 계십니다.'],
@@ -60,8 +75,23 @@
       next: 'Next Step',
       again: 'Start over',
       qr: 'QR code',
-      qrTitle: 'Share THE FOUR with a QR code',
-      qrLead: 'Scan it with a phone camera to open this page.',
+      qrLead: 'Scan it with a phone camera.',
+      qrSiteName: 'THE FOUR website',
+      qrAdd: 'Add QR',
+      qrName: 'Name',
+      qrNamePh: 'e.g. My church',
+      qrByLink: 'From a link',
+      qrByImage: 'Upload a QR image',
+      qrLink: 'Link',
+      qrPick: 'Tap to choose a QR image',
+      qrSave: 'Save',
+      qrCancel: 'Cancel',
+      qrDelete: 'Delete this QR',
+      qrDelConfirm: 'Delete this QR code?',
+      qrNote: 'QR codes you add are saved only in this browser on this device.',
+      qrErrLink: 'Please enter a valid link, e.g. church.org',
+      qrErrImage: 'Please choose a QR image.',
+      qrErrFull: 'Not enough storage. Please use a smaller image.',
       cards: {
         heart: {
           title: 'God loves me so much',
@@ -556,14 +586,7 @@
     const t = T[lang];
     sheet.classList.toggle('dark', kind === 'steps');
     if (kind === 'qr') {
-      const url = shareUrl();
-      sheetBody.innerHTML = `<div class="card qr-card">
-        <h2>${t.qrTitle}</h2>
-        <p class="lead">${t.qrLead}</p>
-        <div class="qr-box" id="qrBox" role="img" aria-label="QR code: ${url}"></div>
-        <p class="qr-url">${url.replace(/^https?:\/\//, '')}</p>
-      </div>`;
-      drawQR($('#qrBox', sheetBody), url);
+      renderQr();
     } else if (kind === 'prayer') {
       sheetBody.innerHTML = `<div class="card">
         <h2>${t.prayerTitle}</h2>
@@ -580,6 +603,7 @@
 
   function openSheet(kind) {
     sheetKind = kind;
+    if (kind === 'qr') Object.assign(qrState, { mode: 'view', img: null, err: '' });
     renderSheet(kind);
     sheetBody.scrollTop = 0;
     sheet.classList.add('open');
@@ -591,6 +615,180 @@
     sheetKind = null;
     sheet.classList.remove('open');
     sheet.setAttribute('aria-hidden', 'true');
+  });
+
+  /* ---------- QR list (added from the page, kept in this browser) ---------- */
+  const QR_KEY = 'thefour.qrs';
+  const QR_SEL = 'thefour.qrSel';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function loadQrs() {
+    try {
+      const a = JSON.parse(localStorage.getItem(QR_KEY) || '[]');
+      return Array.isArray(a) ? a.filter(q => q && q.id && (q.url || q.img)) : [];
+    } catch (e) { return []; }
+  }
+  function saveQrs(list) {
+    localStorage.setItem(QR_KEY, JSON.stringify(list));
+  }
+  function qrItems() {
+    return [{ id: 'site', name: 'THE FOUR', url: shareUrl(), fixed: true }].concat(loadQrs());
+  }
+
+  const qrState = { mode: 'view', type: 'link', img: null, err: '' };
+
+  function normalizeLink(v) {
+    v = v.trim();
+    if (!v) return null;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
+    try {
+      const u = new URL(v);
+      if (!['http:', 'https:', 'mailto:', 'tel:', 'sms:'].includes(u.protocol)) return null;
+      if (/^https?:$/.test(u.protocol) && !u.hostname.includes('.')) return null;
+      return u.href;
+    } catch (e) { return null; }
+  }
+
+  function readImage(file) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onerror = reject;
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const max = 640, k = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * k);
+          c.height = Math.round(img.height * k);
+          const x = c.getContext('2d');
+          x.fillStyle = '#fff';
+          x.fillRect(0, 0, c.width, c.height);
+          x.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/png'));
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function qrViewHTML(t) {
+    const items = qrItems();
+    let sel = items.find(q => q.id === localStorage.getItem(QR_SEL)) || items[0];
+    const name = sel.fixed ? t.qrSiteName : sel.name;
+    return `<div class="card qr-card">
+      <h2>${t.qr}</h2>
+      <p class="lead">${t.qrLead}</p>
+      <div class="qr-tabs" role="tablist">
+        ${items.map(q => `<button type="button" role="tab" class="chip${q.id === sel.id ? ' on' : ''}" aria-selected="${q.id === sel.id}" data-qr-pick="${esc(q.id)}">${esc(q.fixed ? 'THE FOUR' : q.name)}</button>`).join('')}
+        <button type="button" class="chip add" data-qr-add>＋ ${t.qrAdd}</button>
+      </div>
+      <div class="qr-box" id="qrBox" role="img" aria-label="QR: ${esc(name)}">${sel.img ? `<img src="${esc(sel.img)}" alt="">` : ''}</div>
+      <p class="qr-name">${esc(name)}</p>
+      ${sel.url ? `<p class="qr-url">${esc(sel.url.replace(/^https?:\/\//, ''))}</p>` : ''}
+      ${sel.fixed ? '' : `<button type="button" class="pill text qr-del" data-qr-del="${esc(sel.id)}">${t.qrDelete}</button>`}
+    </div>`;
+  }
+
+  function qrFormHTML(t) {
+    const link = qrState.type === 'link';
+    return `<div class="card qr-card qr-form">
+      <h2>${t.qrAdd}</h2>
+      <label class="field"><span>${t.qrName}</span>
+        <input id="qrName" type="text" maxlength="30" placeholder="${t.qrNamePh}" autocomplete="off"></label>
+      <div class="seg" role="group">
+        <button type="button" class="${link ? 'on' : ''}" data-qr-type="link">${t.qrByLink}</button>
+        <button type="button" class="${link ? '' : 'on'}" data-qr-type="image">${t.qrByImage}</button>
+      </div>
+      ${link
+        ? `<label class="field"><span>${t.qrLink}</span>
+            <input id="qrLink" type="url" inputmode="url" placeholder="https://" autocomplete="off" autocapitalize="off"></label>`
+        : `<label class="upload">
+            <input id="qrFile" type="file" accept="image/*">
+            ${qrState.img ? `<img src="${qrState.img}" alt="">` : `<span>${t.qrPick}</span>`}
+          </label>`}
+      <p class="err" role="alert">${qrState.err ? esc(qrState.err) : ''}</p>
+      <div class="form-actions">
+        <button type="button" class="pill solid" data-qr-save>${t.qrSave}</button>
+        <button type="button" class="pill text" data-qr-cancel>${t.qrCancel}</button>
+      </div>
+      <p class="note">${t.qrNote}</p>
+    </div>`;
+  }
+
+  function renderQr() {
+    const t = T[lang];
+    const keep = qrState.mode === 'add' && {
+      name: ($('#qrName', sheetBody) || {}).value,
+      link: ($('#qrLink', sheetBody) || {}).value
+    };
+    sheetBody.innerHTML = qrState.mode === 'add' ? qrFormHTML(t) : qrViewHTML(t);
+    if (keep) {
+      if (keep.name != null && $('#qrName', sheetBody)) $('#qrName', sheetBody).value = keep.name;
+      if (keep.link != null && $('#qrLink', sheetBody)) $('#qrLink', sheetBody).value = keep.link;
+    }
+    if (qrState.mode === 'view') {
+      const box = $('#qrBox', sheetBody);
+      const items = qrItems();
+      const sel = items.find(q => q.id === localStorage.getItem(QR_SEL)) || items[0];
+      if (sel.url && !sel.img) drawQR(box, sel.url);
+    }
+  }
+
+  sheetBody.addEventListener('click', e => {
+    if (sheetKind !== 'qr') return;
+    const t = T[lang];
+    const pick = e.target.closest('[data-qr-pick]');
+    if (pick) { localStorage.setItem(QR_SEL, pick.dataset.qrPick); return renderQr(); }
+    if (e.target.closest('[data-qr-add]')) {
+      Object.assign(qrState, { mode: 'add', type: 'link', img: null, err: '' });
+      renderQr();
+      const n = $('#qrName', sheetBody);
+      if (n) n.focus();
+      return;
+    }
+    const typ = e.target.closest('[data-qr-type]');
+    if (typ) { qrState.type = typ.dataset.qrType; qrState.err = ''; return renderQr(); }
+    if (e.target.closest('[data-qr-cancel]')) { qrState.mode = 'view'; return renderQr(); }
+    const del = e.target.closest('[data-qr-del]');
+    if (del) {
+      if (!confirm(t.qrDelConfirm)) return;
+      saveQrs(loadQrs().filter(q => q.id !== del.dataset.qrDel));
+      localStorage.removeItem(QR_SEL);
+      return renderQr();
+    }
+    if (e.target.closest('[data-qr-save]')) {
+      const name = ($('#qrName', sheetBody).value || '').trim();
+      const item = { id: 'q' + Date.now().toString(36), name: name || (qrState.type === 'link' ? '' : 'QR') };
+      if (qrState.type === 'link') {
+        const url = normalizeLink($('#qrLink', sheetBody).value || '');
+        if (!url) { qrState.err = t.qrErrLink; return renderQr(); }
+        item.url = url;
+        if (!item.name) item.name = new URL(url).hostname || url;
+      } else {
+        if (!qrState.img) { qrState.err = t.qrErrImage; return renderQr(); }
+        item.img = qrState.img;
+      }
+      try {
+        saveQrs(loadQrs().concat(item));
+      } catch (err) {
+        qrState.err = t.qrErrFull;
+        return renderQr();
+      }
+      localStorage.setItem(QR_SEL, item.id);
+      Object.assign(qrState, { mode: 'view', img: null, err: '' });
+      renderQr();
+    }
+  });
+
+  sheetBody.addEventListener('change', e => {
+    if (e.target.id !== 'qrFile' || !e.target.files[0]) return;
+    readImage(e.target.files[0]).then(url => {
+      qrState.img = url;
+      qrState.err = '';
+      renderQr();
+    }).catch(() => { qrState.err = T[lang].qrErrImage; renderQr(); });
   });
 
   /* ---------- fullscreen ---------- */
