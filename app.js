@@ -22,7 +22,7 @@
       again: '처음으로',
       qr: 'QR 코드',
       qrLead: '휴대폰 카메라로 찍어 보세요.',
-      qrSiteName: 'THE FOUR 사이트',
+      qrSiteName: 'KAIST CCC 인스타그램',
       qrAdd: 'QR 추가',
       qrName: '이름',
       qrNamePh: '예: 우리 교회',
@@ -33,7 +33,7 @@
       qrSave: '저장',
       qrCancel: '취소',
       qrDelete: '이 QR 삭제',
-      qrRestore: 'THE FOUR 기본 QR 다시 표시',
+      qrRestore: '기본 QR(KAIST CCC 인스타그램) 다시 표시',
       qrEmpty: '보여줄 QR이 없어요. 새로 추가해 보세요.',
       qrDelConfirm: '이 QR을 삭제할까요?',
       qrNote: '추가한 QR은 이 기기의 이 브라우저에만 저장돼요.',
@@ -78,7 +78,7 @@
       again: 'Start over',
       qr: 'QR code',
       qrLead: 'Scan it with a phone camera.',
-      qrSiteName: 'THE FOUR website',
+      qrSiteName: 'KAIST CCC Instagram',
       qrAdd: 'Add QR',
       qrName: 'Name',
       qrNamePh: 'e.g. My church',
@@ -89,7 +89,7 @@
       qrSave: 'Save',
       qrCancel: 'Cancel',
       qrDelete: 'Delete this QR',
-      qrRestore: 'Show the THE FOUR QR again',
+      qrRestore: 'Show the default QR (KAIST CCC Instagram) again',
       qrEmpty: 'There are no QR codes yet. Add one.',
       qrDelConfirm: 'Delete this QR code?',
       qrNote: 'QR codes you add are saved only in this browser on this device.',
@@ -550,11 +550,7 @@
   let sheetKind = null;
 
   /* ---------- QR code ---------- */
-  const SITE_URL = 'https://sangwoo-a11y.github.io/The_four/';
-  function shareUrl() {
-    if (!/^https?:$/.test(location.protocol)) return SITE_URL;
-    return location.origin + location.pathname.replace(/index\.html$/, '');
-  }
+  const DEFAULT_QR_URL = 'https://www.instagram.com/ccc._.kaist/';
 
   let qrLib = null;
   function loadQR() {
@@ -638,7 +634,7 @@
   const QR_HIDE_SITE = 'thefour.qrHideSite';
   const siteHidden = () => localStorage.getItem(QR_HIDE_SITE) === '1';
   function qrItems() {
-    const site = siteHidden() ? [] : [{ id: 'site', name: 'THE FOUR', url: shareUrl(), site: true }];
+    const site = siteHidden() ? [] : [{ id: 'site', name: 'KAIST CCC', url: DEFAULT_QR_URL, site: true }];
     return site.concat(loadQrs());
   }
   const selectedQr = items => items.find(q => q.id === localStorage.getItem(QR_SEL)) || items[0];
@@ -698,7 +694,7 @@
       <h2>${t.qr}</h2>
       <p class="lead">${t.qrLead}</p>
       <div class="qr-tabs" role="tablist">
-        ${items.map(q => `<button type="button" role="tab" class="chip${q.id === sel.id ? ' on' : ''}" aria-selected="${q.id === sel.id}" data-qr-pick="${esc(q.id)}">${esc(q.site ? 'THE FOUR' : q.name)}</button>`).join('')}
+        ${items.map(q => `<button type="button" role="tab" class="chip${q.id === sel.id ? ' on' : ''}" aria-selected="${q.id === sel.id}" data-qr-pick="${esc(q.id)}">${esc(q.name)}</button>`).join('')}
         <button type="button" class="chip add" data-qr-add>＋ ${t.qrAdd}</button>
       </div>
       <div class="qr-box" id="qrBox" role="img" aria-label="QR: ${esc(name)}">${sel.img ? `<img src="${esc(sel.img)}" alt="">` : ''}</div>
