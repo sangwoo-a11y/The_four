@@ -68,6 +68,13 @@ svg { display: block; }
   box-shadow: 0 1px 4px rgba(0, 0, 0, .12);
 }
 
+.tools { display: flex; align-items: center; gap: 6px; }
+.fs-btn { background: rgba(0, 0, 0, .06); width: 38px; height: 38px; }
+.fs-btn svg { width: 20px; height: 20px; }
+.fs-btn[hidden] { display: none; }
+.fs-btn .fs-exit, .is-fs .fs-btn .fs-enter { display: none; }
+.is-fs .fs-btn .fs-exit { display: block; }
+
 /* stage */
 .stage {
   flex: 1;

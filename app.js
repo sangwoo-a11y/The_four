@@ -474,6 +474,35 @@
     sheet.setAttribute('aria-hidden', 'true');
   });
 
+  /* ---------- fullscreen ---------- */
+  const fsBtn = $('#fullscreen');
+  const root = document.documentElement;
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const canFs = !!(root.requestFullscreen || root.webkitRequestFullscreen) &&
+    (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+
+  function syncFs() {
+    const on = !!fsElement();
+    root.classList.toggle('is-fs', on);
+    fsBtn.setAttribute('aria-label', on ? 'exit fullscreen' : 'fullscreen');
+    requestAnimationFrame(layout);
+  }
+
+  if (canFs) {
+    fsBtn.hidden = false;
+    fsBtn.addEventListener('click', () => {
+      if (fsElement()) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        const p = req.call(root, { navigationUI: 'hide' });
+        if (p && p.catch) p.catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+  }
+
   /* ---------- init ---------- */
   places.tray = randomOrder();
   setLang(lang);
