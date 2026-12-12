@@ -23,15 +23,21 @@
   <main class="stage">
     <div class="tin">
       <div class="board" id="board">
-        <p class="prompt" data-t="prompt"></p>
+        <p class="prompt" id="prompt" data-t="prompt"></p>
         <div class="slots" id="slots"></div>
         <div class="tray" id="tray"></div>
       </div>
     </div>
-    <button type="button" class="pill ghost" id="shuffle">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2.9 4.3 2.6l2.4 4.8c1.1 1.7 2.3 2.6 4.3 2.6H21M3 17h3.5c1.5 0 2.5-.5 3.4-1.4M14.1 8.4c.9-.9 1.9-1.4 3.4-1.4H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>
-      <span data-t="shuffle"></span>
-    </button>
+    <div class="actions">
+      <button type="button" class="pill ghost" id="shuffle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c2 0 3.2.9 4.3 2.6l2.4 4.8c1.1 1.7 2.3 2.6 4.3 2.6H21M3 17h3.5c1.5 0 2.5-.5 3.4-1.4M14.1 8.4c.9-.9 1.9-1.4 3.4-1.4H21M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>
+        <span data-t="shuffle"></span>
+      </button>
+      <button type="button" class="pill solid" id="openMsg">
+        <span data-t="message"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </div>
   </main>
 
   <section class="overlay" id="story" aria-hidden="true">
