@@ -110,19 +110,29 @@
   document.body.insertAdjacentHTML('beforeend', `
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <defs>
-        <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#b9bdc0"/>
-          <stop offset=".45" stop-color="#d9dcde"/>
-          <stop offset="1" stop-color="#eceeef"/>
+        <linearGradient id="pearl" x1="0" y1="0" x2=".35" y2="1">
+          <stop offset="0" stop-color="#ffffff"/>
+          <stop offset=".55" stop-color="#e3ebf9"/>
+          <stop offset="1" stop-color="#b8c9ec"/>
         </linearGradient>
-        <filter id="inset" x="-10%" y="-10%" width="120%" height="120%">
-          <feComponentTransfer in="SourceAlpha"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
-          <feGaussianBlur stdDeviation="3"/>
-          <feOffset dy="4" result="s"/>
-          <feFlood flood-color="#000" flood-opacity=".38"/>
-          <feComposite in2="s" operator="in"/>
+        <linearGradient id="bevel" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="114">
+          <stop offset="0" stop-color="#6e5500" stop-opacity=".55"/>
+          <stop offset=".45" stop-color="#9a7c00" stop-opacity=".25"/>
+          <stop offset=".75" stop-color="#fffbe0" stop-opacity=".6"/>
+          <stop offset="1" stop-color="#fffef2" stop-opacity="1"/>
+        </linearGradient>
+        <filter id="innerShade" x="-20%" y="-20%" width="140%" height="140%">
+          <feComponentTransfer in="SourceAlpha" result="inv"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>
+          <feGaussianBlur in="inv" stdDeviation="1.2"/>
+          <feOffset dy="1.6" result="s1"/>
+          <feFlood flood-color="#14171c" flood-opacity=".55"/>
+          <feComposite in2="s1" operator="in" result="c1"/>
+          <feGaussianBlur in="inv" stdDeviation="5"/>
+          <feOffset dy="7" result="s2"/>
+          <feFlood flood-color="#14171c" flood-opacity=".42"/>
+          <feComposite in2="s2" operator="in" result="c2"/>
+          <feMerge><feMergeNode in="c2"/><feMergeNode in="c1"/></feMerge>
           <feComposite in2="SourceAlpha" operator="in"/>
-          <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode/></feMerge>
         </filter>
       </defs>
     </svg>`);
@@ -130,15 +140,21 @@
   const SLOT_PATH = 'M38.09 98.56A50 50 0 1 1 61.91 98.56A12 12 0 1 1 38.09 98.56Z';
   for (let i = 0; i < 4; i++) {
     slotsEl.insertAdjacentHTML('beforeend',
-      `<div class="slot" data-i="${i}"><svg viewBox="0 0 100 114"><path d="${SLOT_PATH}" fill="url(#silver)" filter="url(#inset)"/></svg></div>`);
+      `<div class="slot" data-i="${i}"><div class="well"></div><svg viewBox="0 0 100 114" aria-hidden="true">
+        <path d="${SLOT_PATH}" fill="#000" filter="url(#innerShade)"/>
+        <path d="${SLOT_PATH}" fill="none" stroke="url(#bevel)" stroke-width="2.6"/>
+      </svg></div>`);
     trayEl.insertAdjacentHTML('beforeend', `<div class="spot" data-i="${i}"></div>`);
   }
 
+  board.insertAdjacentHTML('afterbegin', '<div class="sheen" aria-hidden="true"></div>');
+
   const tokens = {};
-  ORDER.forEach(id => {
+  ORDER.forEach((id, k) => {
     const el = document.createElement('div');
     el.className = 'token';
     el.dataset.id = id;
+    el.style.setProperty('--k', k);
     el.innerHTML = sym(id);
     board.appendChild(el);
     tokens[id] = el;
@@ -177,15 +193,27 @@
     return { x: r.left - b.left, y: r.top - b.top };
   }
 
+  const tf = (x, y, rx = 0, ry = 0, s = 1) =>
+    `translate(${x}px, ${y}px) perspective(${PERSP}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})`;
+  const PERSP = 520;
+
   function layout() {
     ORDER.forEach(id => {
       const el = tokens[id];
       if (el.classList.contains('drag')) return;
       const p = where(id);
       const { x, y } = offsetOf(placeEl(p));
-      el.style.transform = `translate(${x}px, ${y}px)`;
+      el.style.transform = tf(x, y, 0, 0, p.type === 'slot' ? 0.93 : 1);
       el.classList.toggle('placed', p.type === 'slot');
     });
+  }
+
+  function flash(el, cls, ms) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    clearTimeout(el['_' + cls]);
+    el['_' + cls] = setTimeout(() => el.classList.remove(cls), ms);
   }
 
   function move(id, target) {
@@ -194,15 +222,28 @@
     places[target.type][target.i] = id;
     places[from.type][from.i] = occupant;
     layout();
+    if (target.type === 'slot') {
+      const slot = slotsEl.children[target.i];
+      setTimeout(() => { flash(slot, 'ping', 700); flash(tokens[id], 'seat', 450); }, 260);
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
     check();
   }
 
+  const shuffleBtn = $('#shuffle');
   function shuffle() {
     if (locked) return;
     const p = randomOrder();
     places.slot = [null, null, null, null];
     places.tray = p;
     board.classList.remove('win');
+    flash(shuffleBtn, 'spin', 600);
+    p.forEach((id, i) => {
+      const el = tokens[id];
+      el.style.transitionDelay = `${i * 60}ms`;
+      clearTimeout(el._delay);
+      el._delay = setTimeout(() => { el.style.transitionDelay = ''; }, 900);
+    });
     layout();
   }
 
@@ -210,18 +251,28 @@
     if (places.slot.includes(null)) return;
     if (places.slot.join() === ORDER.join()) {
       locked = true;
-      board.classList.add('win');
+      setTimeout(() => board.classList.add('win'), 350);
       ORDER.forEach((id, i) => setTimeout(() => {
-        tokens[id].classList.remove('glow');
-        void tokens[id].offsetWidth;
-        tokens[id].classList.add('glow');
-      }, i * 140));
-      setTimeout(() => openStory(), 1300);
+        const el = tokens[id];
+        flash(el, 'glow', 1000);
+        const ring = document.createElement('div');
+        ring.className = 'ring';
+        const o = offsetOf(slotsEl.children[i]);
+        ring.style.left = `${o.x}px`;
+        ring.style.top = `${o.y}px`;
+        board.appendChild(ring);
+        setTimeout(() => ring.remove(), 1100);
+        const r = el.getBoundingClientRect();
+        burst(r.left + r.width / 2, r.top + r.height / 2, r.width);
+      }, 450 + i * 160));
+      if (navigator.vibrate) navigator.vibrate([20, 60, 20, 60, 40]);
+      setTimeout(() => openStory(), 2100);
     } else {
-      slotsEl.classList.remove('shake');
-      void slotsEl.offsetWidth;
-      slotsEl.classList.add('shake');
-      if (navigator.vibrate) navigator.vibrate(60);
+      setTimeout(() => {
+        flash(slotsEl, 'shake', 500);
+        places.slot.forEach(id => flash(tokens[id], 'nope', 500));
+        if (navigator.vibrate) navigator.vibrate(60);
+      }, 380);
     }
   }
 
@@ -234,21 +285,60 @@
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
     const start = offsetOf(el);
-    drag = { el, id: el.dataset.id, sx: e.clientX, sy: e.clientY, x0: start.x, y0: start.y, moved: false };
+    el.style.transitionDelay = '';
+    drag = { el, id: el.dataset.id, sx: e.clientX, sy: e.clientY, x0: start.x, y0: start.y,
+      dx: 0, dy: 0, lx: e.clientX, ly: e.clientY, vx: 0, vy: 0, rx: 0, ry: 0, moved: false, raf: 0 };
   });
+
+  function nearestSlot(el) {
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let best = null, bestD = Infinity;
+    [...slotsEl.children].forEach((s, i) => {
+      const sr = s.getBoundingClientRect();
+      const d = Math.hypot(cx - (sr.left + sr.width / 2), cy - (sr.top + sr.width / 2));
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    return { i: best, d: bestD, w: r.width, cx, cy };
+  }
+
+  function dragFrame() {
+    if (!drag || !drag.moved) return;
+    drag.vx *= 0.82;
+    drag.vy *= 0.82;
+    const clamp = v => Math.max(-22, Math.min(22, v));
+    drag.ry += (clamp(drag.vx * 1.6) - drag.ry) * 0.25;
+    drag.rx += (clamp(-drag.vy * 1.6) - drag.rx) * 0.25;
+    drag.el.style.transform = tf(drag.x0 + drag.dx, drag.y0 + drag.dy, drag.rx, drag.ry, 1.1);
+    const n = nearestSlot(drag.el);
+    [...slotsEl.children].forEach((s, i) => s.classList.toggle('hot', i === n.i && n.d < n.w * 0.75));
+    drag.raf = requestAnimationFrame(dragFrame);
+  }
 
   board.addEventListener('pointermove', e => {
     if (!drag) return;
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
     if (!drag.moved && Math.hypot(dx, dy) < 6) return;
-    if (!drag.moved) { drag.moved = true; drag.el.classList.add('drag'); }
-    drag.el.style.transform = `translate(${drag.x0 + dx}px, ${drag.y0 + dy}px) scale(1.06)`;
+    if (!drag.moved) {
+      drag.moved = true;
+      drag.el.classList.remove('seat', 'nope');
+      drag.el.classList.add('drag');
+      drag.raf = requestAnimationFrame(dragFrame);
+    }
+    drag.vx += (e.clientX - drag.lx) * 0.35;
+    drag.vy += (e.clientY - drag.ly) * 0.35;
+    drag.lx = e.clientX;
+    drag.ly = e.clientY;
+    drag.dx = dx;
+    drag.dy = dy;
   });
 
   function endDrag(e) {
     if (!drag) return;
-    const { el, id, moved } = drag;
+    const { el, id, moved, raf } = drag;
     drag = null;
+    cancelAnimationFrame(raf);
+    $$('.slot.hot', slotsEl).forEach(s => s.classList.remove('hot'));
     el.classList.remove('drag');
     const from = where(id);
 
@@ -262,14 +352,8 @@
       return layout();
     }
 
+    const { i: best, d: bestD, cx, cy } = nearestSlot(el);
     const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let best = null, bestD = Infinity;
-    [...slotsEl.children].forEach((s, i) => {
-      const sr = s.getBoundingClientRect();
-      const d = Math.hypot(cx - (sr.left + sr.width / 2), cy - (sr.top + sr.width / 2));
-      if (d < bestD) { bestD = d; best = i; }
-    });
     if (bestD < r.width * 0.75) return move(id, { type: 'slot', i: best });
 
     const tr = trayEl.getBoundingClientRect();
@@ -288,7 +372,78 @@
   board.addEventListener('pointerup', endDrag);
   board.addEventListener('pointercancel', endDrag);
 
-  $('#shuffle').addEventListener('click', shuffle);
+  shuffleBtn.addEventListener('click', shuffle);
+
+  /* ---------- celebration particles ---------- */
+  const fx = document.createElement('canvas');
+  fx.className = 'fx';
+  document.body.appendChild(fx);
+  const ctx = fx.getContext('2d');
+  const parts = [];
+  let fxRaf = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COLORS = ['#ffffff', '#ffffff', '#fff7b0', '#4f74dc', '#2d49a3', '#f4e13c'];
+
+  function sizeFx() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    fx.width = innerWidth * dpr;
+    fx.height = innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function burst(x, y, size) {
+    if (reduced) return;
+    if (!fxRaf) sizeFx();
+    for (let k = 0; k < 26; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.35 + Math.random() * 0.75) * size * 0.09;
+      parts.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - size * 0.04,
+        r: size * (0.025 + Math.random() * 0.04), life: 1, decay: 0.012 + Math.random() * 0.014,
+        rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+        star: Math.random() < 0.45, c: COLORS[(Math.random() * COLORS.length) | 0]
+      });
+    }
+    if (!fxRaf) fxRaf = requestAnimationFrame(tick);
+  }
+
+  function star(r) {
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) {
+      const rr = k % 2 ? r * 0.38 : r;
+      const a = k * Math.PI / 4;
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (let k = parts.length - 1; k >= 0; k--) {
+      const p = parts[k];
+      p.vy += 0.16;
+      p.vx *= 0.97;
+      p.vy *= 0.97;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vr;
+      p.life -= p.decay;
+      if (p.life <= 0) { parts.splice(k, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.life * 1.6);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.c;
+      ctx.shadowColor = 'rgba(255,255,255,.8)';
+      ctx.shadowBlur = p.c === '#ffffff' ? 8 : 0;
+      if (p.star) star(p.r * 1.6);
+      else { ctx.beginPath(); ctx.arc(0, 0, p.r * 0.7, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+    fxRaf = parts.length ? requestAnimationFrame(tick) : 0;
+    if (!fxRaf) ctx.clearRect(0, 0, innerWidth, innerHeight);
+  }
   window.addEventListener('resize', layout);
 
   /* ---------- story ---------- */
@@ -418,6 +573,13 @@
   /* ---------- init ---------- */
   places.tray = randomOrder();
   setLang(lang);
-  requestAnimationFrame(layout);
+  board.classList.add('intro');
+  setTimeout(() => board.classList.remove('intro'), 2200);
+  requestAnimationFrame(() => {
+    ORDER.forEach(id => { tokens[id].style.transition = 'none'; });
+    layout();
+    void board.offsetWidth;
+    ORDER.forEach(id => { tokens[id].style.transition = ''; });
+  });
   if (document.fonts) document.fonts.ready.then(layout);
 })();
