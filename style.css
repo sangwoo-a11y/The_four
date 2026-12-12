@@ -476,6 +476,9 @@ svg { display: block; }
 .qr-name { margin: 18px 0 0; font-weight: 700; color: var(--navy); font-size: 16px; word-break: break-all; }
 .qr-name + .qr-url { margin-top: 4px; }
 .qr-del { margin-top: 10px; height: 44px; font-size: 14px; }
+.qr-restore { display: flex; margin: 0 auto; height: 40px; font-size: 13px; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; }
+.qr-empty .lead { margin: 12px 0 26px; }
+.qr-empty .pill.solid { width: min(100%, 280px); margin-bottom: 8px; }
 
 .qr-form { text-align: left; }
 .qr-form h2 { margin-bottom: 20px; }
@@ -605,7 +608,7 @@ svg { display: block; }
   .qr-card:not(.qr-form) { display: grid; grid-template-columns: 1fr auto; column-gap: 32px; align-content: center; text-align: left; }
   .qr-card:not(.qr-form) > * { grid-column: 1; }
   .qr-card .qr-tabs { justify-content: flex-start; margin-bottom: 0; }
-  .qr-card .qr-del { justify-self: start; padding: 0; }
+  .qr-card .qr-del, .qr-card .qr-restore { justify-self: start; padding: 0; margin: 0; }
   .qr-card .qr-box { grid-column: 2; grid-row: 1 / span 7; width: calc(100vh - 110px); width: calc(100dvh - 110px); min-width: 0; align-self: center; }
   .qr-form { width: min(92vw, 520px); }
 }

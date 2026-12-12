@@ -33,6 +33,8 @@
       qrSave: '저장',
       qrCancel: '취소',
       qrDelete: '이 QR 삭제',
+      qrRestore: 'THE FOUR 기본 QR 다시 표시',
+      qrEmpty: '보여줄 QR이 없어요. 새로 추가해 보세요.',
       qrDelConfirm: '이 QR을 삭제할까요?',
       qrNote: '추가한 QR은 이 기기의 이 브라우저에만 저장돼요.',
       qrErrLink: '올바른 링크를 입력해 주세요. 예: church.or.kr',
@@ -87,6 +89,8 @@
       qrSave: 'Save',
       qrCancel: 'Cancel',
       qrDelete: 'Delete this QR',
+      qrRestore: 'Show the THE FOUR QR again',
+      qrEmpty: 'There are no QR codes yet. Add one.',
       qrDelConfirm: 'Delete this QR code?',
       qrNote: 'QR codes you add are saved only in this browser on this device.',
       qrErrLink: 'Please enter a valid link, e.g. church.org',
@@ -631,9 +635,13 @@
   function saveQrs(list) {
     localStorage.setItem(QR_KEY, JSON.stringify(list));
   }
+  const QR_HIDE_SITE = 'thefour.qrHideSite';
+  const siteHidden = () => localStorage.getItem(QR_HIDE_SITE) === '1';
   function qrItems() {
-    return [{ id: 'site', name: 'THE FOUR', url: shareUrl(), fixed: true }].concat(loadQrs());
+    const site = siteHidden() ? [] : [{ id: 'site', name: 'THE FOUR', url: shareUrl(), site: true }];
+    return site.concat(loadQrs());
   }
+  const selectedQr = items => items.find(q => q.id === localStorage.getItem(QR_SEL)) || items[0];
 
   const qrState = { mode: 'view', type: 'link', img: null, err: '' };
 
@@ -675,19 +683,29 @@
 
   function qrViewHTML(t) {
     const items = qrItems();
-    let sel = items.find(q => q.id === localStorage.getItem(QR_SEL)) || items[0];
-    const name = sel.fixed ? t.qrSiteName : sel.name;
+    const restore = siteHidden() ? `<button type="button" class="pill text qr-restore" data-qr-restore>${t.qrRestore}</button>` : '';
+    if (!items.length) {
+      return `<div class="card qr-card qr-empty">
+        <h2>${t.qr}</h2>
+        <p class="lead">${t.qrEmpty}</p>
+        <button type="button" class="pill solid" data-qr-add>＋ ${t.qrAdd}</button>
+        ${restore}
+      </div>`;
+    }
+    const sel = selectedQr(items);
+    const name = sel.site ? t.qrSiteName : sel.name;
     return `<div class="card qr-card">
       <h2>${t.qr}</h2>
       <p class="lead">${t.qrLead}</p>
       <div class="qr-tabs" role="tablist">
-        ${items.map(q => `<button type="button" role="tab" class="chip${q.id === sel.id ? ' on' : ''}" aria-selected="${q.id === sel.id}" data-qr-pick="${esc(q.id)}">${esc(q.fixed ? 'THE FOUR' : q.name)}</button>`).join('')}
+        ${items.map(q => `<button type="button" role="tab" class="chip${q.id === sel.id ? ' on' : ''}" aria-selected="${q.id === sel.id}" data-qr-pick="${esc(q.id)}">${esc(q.site ? 'THE FOUR' : q.name)}</button>`).join('')}
         <button type="button" class="chip add" data-qr-add>＋ ${t.qrAdd}</button>
       </div>
       <div class="qr-box" id="qrBox" role="img" aria-label="QR: ${esc(name)}">${sel.img ? `<img src="${esc(sel.img)}" alt="">` : ''}</div>
       <p class="qr-name">${esc(name)}</p>
       ${sel.url ? `<p class="qr-url">${esc(sel.url.replace(/^https?:\/\//, ''))}</p>` : ''}
-      ${sel.fixed ? '' : `<button type="button" class="pill text qr-del" data-qr-del="${esc(sel.id)}">${t.qrDelete}</button>`}
+      <button type="button" class="pill text qr-del" data-qr-del="${esc(sel.id)}">${t.qrDelete}</button>
+      ${restore}
     </div>`;
   }
 
@@ -731,8 +749,8 @@
     if (qrState.mode === 'view') {
       const box = $('#qrBox', sheetBody);
       const items = qrItems();
-      const sel = items.find(q => q.id === localStorage.getItem(QR_SEL)) || items[0];
-      if (sel.url && !sel.img) drawQR(box, sel.url);
+      const sel = items.length && selectedQr(items);
+      if (sel && sel.url && !sel.img) drawQR(box, sel.url);
     }
   }
 
@@ -754,8 +772,14 @@
     const del = e.target.closest('[data-qr-del]');
     if (del) {
       if (!confirm(t.qrDelConfirm)) return;
-      saveQrs(loadQrs().filter(q => q.id !== del.dataset.qrDel));
+      if (del.dataset.qrDel === 'site') localStorage.setItem(QR_HIDE_SITE, '1');
+      else saveQrs(loadQrs().filter(q => q.id !== del.dataset.qrDel));
       localStorage.removeItem(QR_SEL);
+      return renderQr();
+    }
+    if (e.target.closest('[data-qr-restore]')) {
+      localStorage.removeItem(QR_HIDE_SITE);
+      localStorage.setItem(QR_SEL, 'site');
       return renderQr();
     }
     if (e.target.closest('[data-qr-save]')) {
