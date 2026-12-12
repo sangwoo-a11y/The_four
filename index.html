@@ -15,13 +15,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="top">
     <h1 class="logo">THE FOUR</h1>
     <div class="tools">
-      <button type="button" class="icon-btn fs-btn" id="fullscreen" aria-label="fullscreen" hidden>
+      <button type="button" class="icon-btn fs-btn" id="fullscreen" aria-label="fullscreen">
         <svg class="fs-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
         <svg class="fs-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
       </button>
@@ -87,6 +87,8 @@
     <div class="sheet-body" id="sheetBody"></div>
   </section>
 
-  <script src="app.js"></script>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js?v=6"></script>
 </body>
 </html>

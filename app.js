@@ -476,10 +476,28 @@
 
   /* ---------- fullscreen ---------- */
   const fsBtn = $('#fullscreen');
+  const toast = $('#toast');
   const root = document.documentElement;
   const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
   const canFs = !!(root.requestFullscreen || root.webkitRequestFullscreen) &&
-    (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isApp = navigator.standalone === true ||
+    matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  const FS_TIP = {
+    ko: '아이폰에서는 Safari 아래쪽 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤,<br>홈 화면의 THE FOUR 아이콘으로 열면 전체 화면으로 볼 수 있어요.',
+    en: 'On iPhone, tap <b>Share</b> in Safari → <b>Add to Home Screen</b>,<br>then open THE FOUR from your home screen to view it full screen.'
+  };
+
+  let toastTimer;
+  function showToast(html) {
+    toast.innerHTML = html;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 6000);
+  }
+  toast.addEventListener('click', () => toast.classList.remove('show'));
 
   function syncFs() {
     const on = !!fsElement();
@@ -488,15 +506,19 @@
     requestAnimationFrame(layout);
   }
 
-  if (canFs) {
-    fsBtn.hidden = false;
+  if (!isApp && (canFs || isIOS)) {
+    root.classList.add('fs-ok');
     fsBtn.addEventListener('click', () => {
+      if (!canFs) return showToast(FS_TIP[lang]);
       if (fsElement()) {
         (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      } else {
-        const req = root.requestFullscreen || root.webkitRequestFullscreen;
-        const p = req.call(root, { navigationUI: 'hide' });
-        if (p && p.catch) p.catch(() => {});
+        return;
+      }
+      try {
+        const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+        if (p && p.catch) p.catch(() => { if (isIOS) showToast(FS_TIP[lang]); });
+      } catch (err) {
+        if (isIOS) showToast(FS_TIP[lang]);
       }
     });
     document.addEventListener('fullscreenchange', syncFs);
