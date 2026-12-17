@@ -70,40 +70,50 @@ svg { display: block; }
 }
 
 .tools { display: flex; align-items: center; gap: 6px; }
-.fs-btn { background: rgba(0, 0, 0, .06); width: 38px; height: 38px; }
-.fs-btn svg { width: 20px; height: 20px; }
-.fs-btn { display: none; }
-.fs-ok .fs-btn { display: grid; }
-.fs-btn svg.fs-exit, .is-fs .fs-btn svg.fs-enter { display: none; }
-.is-fs .fs-btn svg.fs-exit { display: block; }
-
-.toast {
+/* add-to-home-screen card */
+.install {
   position: fixed;
   left: 50%;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  z-index: 80;
-  width: min(88vw, 360px);
-  padding: 16px 18px;
-  border-radius: 18px;
-  background: var(--navy);
-  color: #fff;
-  font-size: 15px;
-  line-height: 1.6;
-  text-align: center;
-  word-break: keep-all;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .2);
+  bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px));
+  z-index: 40; /* under the message and sheet screens */
+  width: min(calc(100vw - 24px), 420px);
+  display: grid;
+  grid-template-columns: 48px 1fr 32px;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .05), 0 14px 40px rgba(31, 40, 60, .18);
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, 12px);
-  transition: opacity .35s var(--ease), transform .35s var(--ease), visibility 0s .35s;
+  transform: translate(-50%, 20px);
+  transition: opacity .4s var(--ease), transform .4s var(--ease), visibility 0s .4s;
 }
-.toast.show {
+.install.show {
   opacity: 1;
   visibility: visible;
   transform: translate(-50%, 0);
-  transition: opacity .35s var(--ease), transform .35s var(--ease), visibility 0s;
+  transition: opacity .4s var(--ease), transform .4s var(--ease), visibility 0s;
 }
-.toast b { font-weight: 700; }
+.install-icon { width: 48px; height: 48px; border-radius: 12px; display: block; }
+.install-text b { display: block; font-size: 16px; font-weight: 700; color: var(--navy); }
+.install-text span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.55; color: #555; word-break: keep-all; }
+.install-close {
+  align-self: start;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px 0 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #888;
+}
+.install-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.install-close:active { background: #f1f1ef; }
+.install-actions { grid-column: 1 / -1; display: flex; }
+.install-actions .pill { flex: 1; height: 46px; font-size: 15px; }
+.install .ico { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; fill: none; stroke: var(--navy); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* stage */
 .stage {
@@ -113,7 +123,8 @@ svg { display: block; }
   align-items: center;
   justify-content: center;
   gap: 32px;
-  padding: 24px 0 max(32px, env(safe-area-inset-bottom));
+  padding: 24px 0 max(32px, env(safe-area-inset-bottom), var(--install-h, 0px));
+  transition: padding .4s var(--ease);
 }
 
 /* tin + board */
@@ -580,8 +591,8 @@ svg { display: block; }
   }
   body {
     display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-columns: 176px 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     column-gap: 20px;
     height: 100dvh;
     min-height: 0;
@@ -594,6 +605,32 @@ svg { display: block; }
   .actions { grid-area: 4 / 1; flex-direction: column; align-items: stretch; gap: 8px; }
   .actions .pill { height: 46px; padding: 0 18px; font-size: 15px; }
   .tin { grid-area: 1 / 2 / 5 / 3; place-self: center; }
+  /* the add-to-home-screen card sits in the left column, clear of the puzzle */
+  .install {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    grid-area: 3 / 1;
+    align-self: end;
+    width: auto;
+    max-height: 100%;
+    overflow-y: auto;
+    margin: 10px 0;
+    grid-template-columns: 1fr 28px;
+    gap: 8px 4px;
+    align-items: start;
+    padding: 12px 10px 12px 14px;
+    border-radius: 18px;
+    transform: translateY(10px);
+  }
+  .install.show { transform: none; }
+  .install-icon { display: none; }
+  .install-text b { font-size: 14px; }
+  .install-text span { font-size: 12.5px; line-height: 1.5; }
+  .install-close { width: 28px; height: 28px; margin: -4px -2px 0 0; }
+  .install-close svg { width: 16px; height: 16px; }
+  .install-actions { padding-right: 4px; }
+  .install-actions .pill { height: 40px; padding: 0 12px; font-size: 14px; }
 
   .slide { padding: 4px 0 12px; }
   .card { width: min(92vw, 860px); }

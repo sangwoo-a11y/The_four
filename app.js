@@ -39,6 +39,18 @@
       qrErrLink: '올바른 링크를 입력해 주세요. 예: church.or.kr',
       qrErrImage: 'QR 이미지를 선택해 주세요.',
       qrErrFull: '저장 공간이 부족해요. 더 작은 이미지를 써 주세요.',
+      appTitle: 'THE FOUR 앱 추가',
+      appBody: '홈 화면에서 바로 열 수 있어요.',
+      appAdd: '추가',
+      appClose: '닫기',
+      appIOS: '공유 {share} → 홈 화면에 추가',
+      appMenu: '브라우저 메뉴 ⋮ → 홈 화면에 추가',
+      appInAppTitle: '브라우저에서 열어 주세요',
+      appKakao: '카카오톡에서는 앱을 추가할 수 없어요.',
+      appInApp: '이 앱에서는 앱을 추가할 수 없어요.',
+      appKakaoIOS: '오른쪽 아래 ⋯ → 다른 브라우저로 열기',
+      appInAppIOS: '⋯ 메뉴 → 브라우저로 열기',
+      appOpen: '브라우저로 열기',
       cards: {
         heart: {
           body: ['사람들은 누구나 사랑을 이야기합니다. 음악이나 책, 영화들은 끊임없이 사랑을 노래합니다. 우리는 늘 진정한 사랑을 갈망하지만, 불완전한 세상 속에서 우리의 사랑은 완전하지 못합니다. 그렇다면 진정한 사랑은 어디에서 찾을 수 있을까요? 성경은 하나님이 사랑 그 자체라고 말합니다.<sup>요한일서 4:16</sup> 하나님은 아주 오래전부터 당신을 알고 계셨습니다. 그분은 어떠한 조건 없이 당신을 있는 그대로 사랑하고 계십니다.'],
@@ -94,6 +106,18 @@
       qrErrLink: 'Please enter a valid link, e.g. church.org',
       qrErrImage: 'Please choose a QR image.',
       qrErrFull: 'Not enough storage. Please use a smaller image.',
+      appTitle: 'THE FOUR app',
+      appBody: 'Open it from your home screen.',
+      appAdd: 'Add',
+      appClose: 'Close',
+      appIOS: 'Share {share} → Add to Home Screen',
+      appMenu: 'Browser menu ⋮ → Add to Home screen',
+      appInAppTitle: 'Open in your browser',
+      appKakao: 'Apps can’t be added from KakaoTalk.',
+      appInApp: 'Apps can’t be added from this app.',
+      appKakaoIOS: 'Tap ⋯ at the bottom right → Open in another browser',
+      appInAppIOS: 'Tap ⋯ → Open in browser',
+      appOpen: 'Open in browser',
       cards: {
         heart: {
           title: 'God loves me so much',
@@ -141,6 +165,7 @@
     $$('[data-t]').forEach(el => { el.textContent = T[l][el.dataset.t]; });
     buildStory(true);
     if (sheetKind) renderSheet(sheetKind);
+    if (installShown) renderInstall();
   }
   $$('.lang button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 
@@ -801,55 +826,125 @@
     }).catch(() => { qrState.err = T[lang].qrErrImage; renderQr(); });
   });
 
-  /* ---------- fullscreen ---------- */
-  const fsBtn = $('#fullscreen');
-  const toast = $('#toast');
-  const root = document.documentElement;
-  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const canFs = !!(root.requestFullscreen || root.webkitRequestFullscreen) &&
-    !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  /* ---------- add to home screen ---------- */
+  const installEl = $('#install');
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isKakao = /KAKAOTALK/i.test(ua);
+  const isInApp = isKakao || /Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER\(inapp|DaumApps|everytimeApp/i.test(ua);
   const isApp = navigator.standalone === true ||
-    matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
-  const FS_TIP = {
-    ko: '아이폰에서는 Safari 아래쪽 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누른 뒤,<br>홈 화면의 THE FOUR 아이콘으로 열면 전체 화면으로 볼 수 있어요.',
-    en: 'On iPhone, tap <b>Share</b> in Safari → <b>Add to Home Screen</b>,<br>then open THE FOUR from your home screen to view it full screen.'
-  };
+    matchMedia('(display-mode: fullscreen), (display-mode: standalone), (display-mode: minimal-ui)').matches;
+  const INSTALLED = 'thefour.installed';
+  let installEvent = null;
+  let installShown = false;
+  const SHARE_ICO = '<svg class="ico" viewBox="0 0 24 24" aria-label="share"><path d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg>';
 
-  let toastTimer;
-  function showToast(html) {
-    toast.innerHTML = html;
-    toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), 6000);
-  }
-  toast.addEventListener('click', () => toast.classList.remove('show'));
-
-  function syncFs() {
-    const on = !!fsElement();
-    root.classList.toggle('is-fs', on);
-    fsBtn.setAttribute('aria-label', on ? 'exit fullscreen' : 'fullscreen');
-    requestAnimationFrame(layout);
+  /* which card to show here: 'add' (browser can install), 'ios', 'inapp', 'menu', or null */
+  function installMode() {
+    if (isApp || localStorage.getItem(INSTALLED) === '1') return null;
+    if (isInApp) return 'inapp';
+    if (installEvent) return 'add';
+    if (isIOS) return 'ios';
+    if (isAndroid) return 'menu';
+    return null;
   }
 
-  if (!isApp && (canFs || isIOS)) {
-    root.classList.add('fs-ok');
-    fsBtn.addEventListener('click', () => {
-      if (!canFs) return showToast(FS_TIP[lang]);
-      if (fsElement()) {
-        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-        return;
+  function renderInstall() {
+    const mode = installMode();
+    if (!mode) return hideInstall();
+    const t = T[lang];
+    let title = t.appTitle, body = '', go = '';
+    if (mode === 'add') {
+      body = t.appBody;
+      go = `<button type="button" class="pill solid" data-install-go>${t.appAdd}</button>`;
+    } else if (mode === 'ios') {
+      body = t.appIOS.replace('{share}', SHARE_ICO);
+    } else if (mode === 'menu') {
+      body = t.appMenu;
+    } else {
+      title = t.appInAppTitle;
+      body = isKakao ? t.appKakao : t.appInApp;
+      if (isAndroid) go = `<button type="button" class="pill solid" data-install-open>${t.appOpen}</button>`;
+      else body += `<br>${isKakao ? t.appKakaoIOS : t.appInAppIOS}`;
+    }
+    installEl.innerHTML = `
+      <img class="install-icon" src="icon-192.png" alt="">
+      <div class="install-text"><b id="installTitle">${title}</b><span>${body}</span></div>
+      <button type="button" class="install-close" data-install-close aria-label="${t.appClose}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      ${go ? `<div class="install-actions">${go}</div>` : ''}`;
+    fitStage();
+  }
+
+  /* while the card is up, lift the puzzle so the card never covers its buttons */
+  function fitStage() {
+    const h = installShown ? installEl.offsetHeight + 16 : 0;
+    document.documentElement.style.setProperty('--install-h', h + 'px');
+  }
+
+  function showInstall() {
+    if (!installMode()) return;
+    installShown = true;
+    renderInstall();
+    installEl.classList.add('show');
+    installEl.setAttribute('aria-hidden', 'false');
+  }
+
+  function hideInstall() {
+    installShown = false;
+    fitStage();
+    installEl.classList.remove('show');
+    installEl.setAttribute('aria-hidden', 'true');
+  }
+
+  /* Chrome, Edge and Samsung Internet hand us their install prompt to open from our button */
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    installEvent = e;
+    if (installShown) renderInstall();
+  });
+  window.addEventListener('appinstalled', () => {
+    localStorage.setItem(INSTALLED, '1');
+    installEvent = null;
+    hideInstall();
+  });
+
+  installEl.addEventListener('click', e => {
+    if (e.target.closest('[data-install-close]')) return hideInstall();
+    if (e.target.closest('[data-install-go]') && installEvent) {
+      const ev = installEvent;
+      installEvent = null;
+      ev.prompt();
+      Promise.resolve(ev.userChoice).then(choice => {
+        if (choice && choice.outcome === 'accepted') {
+          localStorage.setItem(INSTALLED, '1');
+          hideInstall();
+        } else if (installShown) {
+          renderInstall();
+        }
+      }).catch(() => {});
+      return;
+    }
+    if (e.target.closest('[data-install-open]')) {
+      const here = location.href;
+      if (isKakao) {
+        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(here);
+      } else {
+        location.href = 'intent://' + here.replace(/^https?:\/\//, '') +
+          '#Intent;scheme=' + location.protocol.replace(':', '') + ';end';
       }
-      try {
-        const p = (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
-        if (p && p.catch) p.catch(() => { if (isIOS) showToast(FS_TIP[lang]); });
-      } catch (err) {
-        if (isIOS) showToast(FS_TIP[lang]);
-      }
+    }
+  });
+
+  setTimeout(showInstall, 1000);
+
+  /* ---------- offline support ---------- */
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
     });
-    document.addEventListener('fullscreenchange', syncFs);
-    document.addEventListener('webkitfullscreenchange', syncFs);
   }
 
   /* ---------- init ---------- */
